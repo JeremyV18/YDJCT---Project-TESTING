@@ -1,0 +1,1761 @@
+{
+  "info": {
+    "name": "Planka Testing - Minggu 1",
+    "description": "Automated API test untuk 25 test scenario minggu ini (5 per anggota).\n\nCara pakai: jalankan seluruh collection lewat Run collection, urutan jangan diubah. Folder SETUP harus jalan paling awal. Request berawalan 'SETUP' adalah persiapan data, bukan test scenario.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - SETUP (jalankan paling awal)",
+      "description": "Login admin dan simpan token. Kalau baru pertama kali, Terms otomatis disetujui.",
+      "item": [
+        {
+          "name": "SETUP - Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/access-tokens",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function findKey(o, k) {",
+                  "  if (!o || typeof o !== 'object') return null;",
+                  "  if (o[k]) return o[k];",
+                  "  for (const v of Object.values(o)) { const r = findKey(v, k); if (r) return r; }",
+                  "  return null;",
+                  "}",
+                  "function base() { return pm.collectionVariables.get('baseUrl'); }",
+                  "function jsonReq(method, path, body, token) {",
+                  "  const r = { url: base() + path, method: method, header: { 'Content-Type': 'application/json' } };",
+                  "  if (token) r.header['Authorization'] = 'Bearer ' + token;",
+                  "  if (body !== undefined) r.body = { mode: 'raw', raw: JSON.stringify(body) };",
+                  "  return r;",
+                  "}",
+                  "// Login. Kalau user baru diminta setuju Terms dulu, otomatis di-accept.",
+                  "function loginWithTerms(id, pw, varName, done) {",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: id, password: pw }), (err, res) => {",
+                  "    if (err) return done(err, res);",
+                  "    let j = {}; try { j = res.json(); } catch (e) {}",
+                  "    if (res.code === 200) { pm.collectionVariables.set(varName, j.item); return done(null, res); }",
+                  "    const pending = findKey(j, 'pendingToken');",
+                  "    if (res.code === 403 && pending) {",
+                  "      pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "        let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "        pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "          if (r3 && r3.code === 200) pm.collectionVariables.set(varName, r3.json().item);",
+                  "          done(e3, r3);",
+                  "        });",
+                  "      });",
+                  "    } else { done(null, res); }",
+                  "  });",
+                  "}",
+                  "",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('tokenAdmin', j.item);",
+                  "  pm.test('Admin berhasil login', () => pm.expect(j.item).to.be.a('string'));",
+                  "} else {",
+                  "  // Login pertama: setujui Terms dulu",
+                  "  const pending = findKey(j, 'pendingToken');",
+                  "  pm.test('Admin diminta setuju Terms (login pertama)', () => pm.expect(pending).to.be.ok);",
+                  "  pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "    let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "    pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "      pm.test('Terms diterima & admin login', () => pm.expect(r3.code).to.eql(200));",
+                  "      if (r3.code === 200) pm.collectionVariables.set('tokenAdmin', r3.json().item);",
+                  "    });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anggota 1 - Auth",
+      "description": "",
+      "item": [
+        {
+          "name": "AUTH-01 Login sukses pakai email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/access-tokens",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response berisi access token', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.item).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-02 Login sukses pakai username",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/access-tokens",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response berisi access token', () => pm.expect(pm.response.json().item).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-03 Login dengan password salah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/access-tokens",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{adminEmail}}\",\n  \"password\": \"passwordSalah123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 401', () => pm.response.to.have.status(401));",
+                  "",
+                  "pm.test('Tidak ada token yang diberikan', () => {",
+                  "  let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "  pm.expect(typeof j.item).to.not.eql('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-10 Logout menghapus token",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tempToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/access-tokens/me",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function findKey(o, k) {",
+                  "  if (!o || typeof o !== 'object') return null;",
+                  "  if (o[k]) return o[k];",
+                  "  for (const v of Object.values(o)) { const r = findKey(v, k); if (r) return r; }",
+                  "  return null;",
+                  "}",
+                  "function base() { return pm.collectionVariables.get('baseUrl'); }",
+                  "function jsonReq(method, path, body, token) {",
+                  "  const r = { url: base() + path, method: method, header: { 'Content-Type': 'application/json' } };",
+                  "  if (token) r.header['Authorization'] = 'Bearer ' + token;",
+                  "  if (body !== undefined) r.body = { mode: 'raw', raw: JSON.stringify(body) };",
+                  "  return r;",
+                  "}",
+                  "// Login. Kalau user baru diminta setuju Terms dulu, otomatis di-accept.",
+                  "function loginWithTerms(id, pw, varName, done) {",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: id, password: pw }), (err, res) => {",
+                  "    if (err) return done(err, res);",
+                  "    let j = {}; try { j = res.json(); } catch (e) {}",
+                  "    if (res.code === 200) { pm.collectionVariables.set(varName, j.item); return done(null, res); }",
+                  "    const pending = findKey(j, 'pendingToken');",
+                  "    if (res.code === 403 && pending) {",
+                  "      pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "        let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "        pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "          if (r3 && r3.code === 200) pm.collectionVariables.set(varName, r3.json().item);",
+                  "          done(e3, r3);",
+                  "        });",
+                  "      });",
+                  "    } else { done(null, res); }",
+                  "  });",
+                  "}",
+                  "",
+                  "// Login dulu buat dapet token baru khusus tes logout",
+                  "pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: pm.collectionVariables.get('adminEmail'), password: pm.collectionVariables.get('adminPassword') }), (e, r) => {",
+                  "  pm.collectionVariables.set('tempToken', r.json().item);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function findKey(o, k) {",
+                  "  if (!o || typeof o !== 'object') return null;",
+                  "  if (o[k]) return o[k];",
+                  "  for (const v of Object.values(o)) { const r = findKey(v, k); if (r) return r; }",
+                  "  return null;",
+                  "}",
+                  "function base() { return pm.collectionVariables.get('baseUrl'); }",
+                  "function jsonReq(method, path, body, token) {",
+                  "  const r = { url: base() + path, method: method, header: { 'Content-Type': 'application/json' } };",
+                  "  if (token) r.header['Authorization'] = 'Bearer ' + token;",
+                  "  if (body !== undefined) r.body = { mode: 'raw', raw: JSON.stringify(body) };",
+                  "  return r;",
+                  "}",
+                  "// Login. Kalau user baru diminta setuju Terms dulu, otomatis di-accept.",
+                  "function loginWithTerms(id, pw, varName, done) {",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: id, password: pw }), (err, res) => {",
+                  "    if (err) return done(err, res);",
+                  "    let j = {}; try { j = res.json(); } catch (e) {}",
+                  "    if (res.code === 200) { pm.collectionVariables.set(varName, j.item); return done(null, res); }",
+                  "    const pending = findKey(j, 'pendingToken');",
+                  "    if (res.code === 403 && pending) {",
+                  "      pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "        let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "        pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "          if (r3 && r3.code === 200) pm.collectionVariables.set(varName, r3.json().item);",
+                  "          done(e3, r3);",
+                  "        });",
+                  "      });",
+                  "    } else { done(null, res); }",
+                  "  });",
+                  "}",
+                  "pm.test('Logout berhasil (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.sendRequest(jsonReq('GET', '/api/projects', undefined, pm.collectionVariables.get('tempToken')), (e, r) => {",
+                  "  pm.test('Token lama ditolak setelah logout (401)', () => pm.expect(r.code).to.eql(401));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-11 Akses endpoint tanpa token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anggota 2 - Users",
+      "description": "",
+      "item": [
+        {
+          "name": "USR-01 Admin membuat user baru valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"editor{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Editor Test\",\n  \"username\": \"editor{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('User terbuat dengan email yang benar', () => pm.expect(j.item.email).to.eql('editor' + pm.collectionVariables.get('runId') + '@example.com'));",
+                  "pm.collectionVariables.set('editorId', j.item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Buat user viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"viewer{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Viewer Test\",\n  \"username\": \"viewer{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('viewerId', pm.response.json().item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Buat user outsider (bukan member board)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"outsider{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Outsider Test\",\n  \"username\": \"outsider{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('outsiderId', pm.response.json().item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USR-02 Membuat user dengan email yang sudah dipakai",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"editor{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Duplikat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 409', () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test('Pesan: Email already in use', () => pm.expect(pm.response.text()).to.include('Email already in use'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USR-04a Username diawali underscore ditolak",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"salah1{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Salah Satu\",\n  \"username\": \"_abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USR-04b Username 2 karakter ditolak",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"salah2{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Salah Dua\",\n  \"username\": \"ab\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Login semua user test",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects",
+            "description": "Login user editor, viewer, outsider (Terms otomatis disetujui)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function findKey(o, k) {",
+                  "  if (!o || typeof o !== 'object') return null;",
+                  "  if (o[k]) return o[k];",
+                  "  for (const v of Object.values(o)) { const r = findKey(v, k); if (r) return r; }",
+                  "  return null;",
+                  "}",
+                  "function base() { return pm.collectionVariables.get('baseUrl'); }",
+                  "function jsonReq(method, path, body, token) {",
+                  "  const r = { url: base() + path, method: method, header: { 'Content-Type': 'application/json' } };",
+                  "  if (token) r.header['Authorization'] = 'Bearer ' + token;",
+                  "  if (body !== undefined) r.body = { mode: 'raw', raw: JSON.stringify(body) };",
+                  "  return r;",
+                  "}",
+                  "// Login. Kalau user baru diminta setuju Terms dulu, otomatis di-accept.",
+                  "function loginWithTerms(id, pw, varName, done) {",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: id, password: pw }), (err, res) => {",
+                  "    if (err) return done(err, res);",
+                  "    let j = {}; try { j = res.json(); } catch (e) {}",
+                  "    if (res.code === 200) { pm.collectionVariables.set(varName, j.item); return done(null, res); }",
+                  "    const pending = findKey(j, 'pendingToken');",
+                  "    if (res.code === 403 && pending) {",
+                  "      pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "        let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "        pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "          if (r3 && r3.code === 200) pm.collectionVariables.set(varName, r3.json().item);",
+                  "          done(e3, r3);",
+                  "        });",
+                  "      });",
+                  "    } else { done(null, res); }",
+                  "  });",
+                  "}",
+                  "",
+                  "const id = pm.collectionVariables.get('runId');",
+                  "const pw = pm.collectionVariables.get('userPassword');",
+                  "['editor', 'viewer', 'outsider'].forEach((p) => {",
+                  "  const varName = 'token' + p.charAt(0).toUpperCase() + p.slice(1);",
+                  "  loginWithTerms(p + id + '@example.com', pw, varName, (e, r) => {",
+                  "    pm.test('User ' + p + ' berhasil login', () => pm.expect(pm.collectionVariables.get(varName)).to.be.a('string').and.not.empty);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USR-06 Non-admin mencoba membuat user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEditor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ilegal{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"admin\",\n  \"name\": \"Ilegal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USR-07 Ganti password sendiri",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEditor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{editorId}}/password",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{newPassword}}\",\n  \"currentPassword\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function findKey(o, k) {",
+                  "  if (!o || typeof o !== 'object') return null;",
+                  "  if (o[k]) return o[k];",
+                  "  for (const v of Object.values(o)) { const r = findKey(v, k); if (r) return r; }",
+                  "  return null;",
+                  "}",
+                  "function base() { return pm.collectionVariables.get('baseUrl'); }",
+                  "function jsonReq(method, path, body, token) {",
+                  "  const r = { url: base() + path, method: method, header: { 'Content-Type': 'application/json' } };",
+                  "  if (token) r.header['Authorization'] = 'Bearer ' + token;",
+                  "  if (body !== undefined) r.body = { mode: 'raw', raw: JSON.stringify(body) };",
+                  "  return r;",
+                  "}",
+                  "// Login. Kalau user baru diminta setuju Terms dulu, otomatis di-accept.",
+                  "function loginWithTerms(id, pw, varName, done) {",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: id, password: pw }), (err, res) => {",
+                  "    if (err) return done(err, res);",
+                  "    let j = {}; try { j = res.json(); } catch (e) {}",
+                  "    if (res.code === 200) { pm.collectionVariables.set(varName, j.item); return done(null, res); }",
+                  "    const pending = findKey(j, 'pendingToken');",
+                  "    if (res.code === 403 && pending) {",
+                  "      pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "        let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "        pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "          if (r3 && r3.code === 200) pm.collectionVariables.set(varName, r3.json().item);",
+                  "          done(e3, r3);",
+                  "        });",
+                  "      });",
+                  "    } else { done(null, res); }",
+                  "  });",
+                  "}",
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const email = 'editor' + pm.collectionVariables.get('runId') + '@example.com';",
+                  "pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: email, password: pm.collectionVariables.get('userPassword') }), (e, r) => {",
+                  "  pm.test('Login pakai password LAMA gagal (401)', () => pm.expect(r.code).to.eql(401));",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: email, password: pm.collectionVariables.get('newPassword') }), (e2, r2) => {",
+                  "    pm.test('Login pakai password BARU berhasil (200)', () => pm.expect(r2.code).to.eql(200));",
+                  "    if (r2.code === 200) pm.collectionVariables.set('tokenEditor', r2.json().item);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anggota 3 - Projects & Boards",
+      "description": "",
+      "item": [
+        {
+          "name": "PRJ-01 Admin membuat project",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"private\",\n  \"name\": \"Project Test {{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Nama project sesuai', () => pm.expect(j.item.name).to.eql('Project Test ' + pm.collectionVariables.get('runId')));",
+                  "pm.collectionVariables.set('projectId', j.item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRJ-02 Board User mencoba membuat project",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenViewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"private\",\n  \"name\": \"Project Ilegal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Buat board",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/boards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"position\": 65536,\n  \"name\": \"Board Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('boardId', pm.response.json().item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Buat list A (LST-01 milik Anggota 5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/{{boardId}}/lists",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"active\",\n  \"position\": 65536,\n  \"name\": \"To Do\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('listId', pm.response.json().item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BRD-02a Menambah member role editor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/{{boardId}}/board-memberships",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{editorId}}\",\n  \"role\": \"editor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Role member = editor', () => pm.expect(pm.response.json().item.role).to.eql('editor'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BRD-02b Editor berhasil membuat card",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEditor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 65536,\n  \"name\": \"Card dari editor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Tambah member viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/{{boardId}}/board-memberships",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{viewerId}}\",\n  \"role\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BRD-03 Viewer mencoba membuat card",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenViewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 65536,\n  \"name\": \"Card dari viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 403', () => pm.response.to.have.status(403));",
+                  "",
+                  "pm.test('Pesan: Not enough rights', () => pm.expect(pm.response.text()).to.include('Not enough rights'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BRD-04 User bukan member mengakses list board lain",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOutsider}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 65536,\n  \"name\": \"Card dari outsider\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ditolak dengan 404 (bukan 403)', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anggota 4 - Cards",
+      "description": "",
+      "item": [
+        {
+          "name": "CRD-01 Membuat card valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 131072,\n  \"name\": \"Card Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Nama card sesuai', () => pm.expect(j.item.name).to.eql('Card Test'));",
+                  "pm.collectionVariables.set('cardId', j.item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRD-02 Membuat card tanpa name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 196608\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRD-03a Nama card 1024 karakter (boleh)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 262144,\n  \"name\": \"{{name1024}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('name1024', 'a'.repeat(1024));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRD-03b Nama card 1025 karakter (ditolak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lists/{{listId}}/cards",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"project\",\n  \"position\": 327680,\n  \"name\": \"{{name1025}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('name1025', 'a'.repeat(1025));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRD-05 Set due date dan tandai selesai",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cards/{{cardId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dueDate\": \"2026-12-31T10:00:00.000Z\",\n  \"isDueCompleted\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const c = pm.response.json().item;",
+                  "pm.test('Due date tersimpan', () => pm.expect(new Date(c.dueDate).toISOString()).to.eql('2026-12-31T10:00:00.000Z'));",
+                  "pm.test('Status selesai = true', () => pm.expect(c.isDueCompleted).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - Buat list B (tujuan pindah card)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/{{boardId}}/lists",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"active\",\n  \"position\": 131072,\n  \"name\": \"Done\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('listBId', pm.response.json().item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRD-07 Pindahkan card ke list lain",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cards/{{cardId}}",
+            "description": "Versi API dari drag & drop: card dipindah dengan mengubah listId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listId\": \"{{listBId}}\",\n  \"position\": 65536\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function findKey(o, k) {",
+                  "  if (!o || typeof o !== 'object') return null;",
+                  "  if (o[k]) return o[k];",
+                  "  for (const v of Object.values(o)) { const r = findKey(v, k); if (r) return r; }",
+                  "  return null;",
+                  "}",
+                  "function base() { return pm.collectionVariables.get('baseUrl'); }",
+                  "function jsonReq(method, path, body, token) {",
+                  "  const r = { url: base() + path, method: method, header: { 'Content-Type': 'application/json' } };",
+                  "  if (token) r.header['Authorization'] = 'Bearer ' + token;",
+                  "  if (body !== undefined) r.body = { mode: 'raw', raw: JSON.stringify(body) };",
+                  "  return r;",
+                  "}",
+                  "// Login. Kalau user baru diminta setuju Terms dulu, otomatis di-accept.",
+                  "function loginWithTerms(id, pw, varName, done) {",
+                  "  pm.sendRequest(jsonReq('POST', '/api/access-tokens', { emailOrUsername: id, password: pw }), (err, res) => {",
+                  "    if (err) return done(err, res);",
+                  "    let j = {}; try { j = res.json(); } catch (e) {}",
+                  "    if (res.code === 200) { pm.collectionVariables.set(varName, j.item); return done(null, res); }",
+                  "    const pending = findKey(j, 'pendingToken');",
+                  "    if (res.code === 403 && pending) {",
+                  "      pm.sendRequest({ url: base() + '/api/terms?language=en-US', method: 'GET' }, (e2, r2) => {",
+                  "        let sig = null; try { sig = r2.json().item.signature; } catch (e) {}",
+                  "        pm.sendRequest(jsonReq('POST', '/api/access-tokens/accept-terms', { pendingToken: pending, signature: sig, initialLanguage: 'en-US' }), (e3, r3) => {",
+                  "          if (r3 && r3.code === 200) pm.collectionVariables.set(varName, r3.json().item);",
+                  "          done(e3, r3);",
+                  "        });",
+                  "      });",
+                  "    } else { done(null, res); }",
+                  "  });",
+                  "}",
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Card sekarang ada di list B', () => pm.expect(pm.response.json().item.listId).to.eql(pm.collectionVariables.get('listBId')));",
+                  "pm.sendRequest(jsonReq('GET', '/api/cards/' + pm.collectionVariables.get('cardId'), undefined, pm.collectionVariables.get('tokenAdmin')), (e, r) => {",
+                  "  pm.test('Setelah dibuka ulang, card tetap di list B', () => pm.expect(r.json().item.listId).to.eql(pm.collectionVariables.get('listBId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anggota 5 - Lists, Attachments, Comments",
+      "description": "",
+      "item": [
+        {
+          "name": "LST-01 Membuat list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/boards/{{boardId}}/lists",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"active\",\n  \"position\": 196608,\n  \"name\": \"In Progress\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Nama list sesuai', () => pm.expect(pm.response.json().item.name).to.eql('In Progress'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ATT-01 Upload lampiran",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cards/{{cardId}}/attachments",
+            "description": "Sebelum Send/Run: di tab Body, pastikan field 'file' sudah berisi file (klik Select Files, pilih sample.txt).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "type",
+                  "value": "file",
+                  "type": "text"
+                },
+                {
+                  "key": "name",
+                  "value": "sample.txt",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample.txt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const a = pm.response.json().item;",
+                  "pm.collectionVariables.set('attachmentId', a.id);",
+                  "const url = (a.data && a.data.url) ? a.data.url : (pm.collectionVariables.get('baseUrl') + '/attachments/' + a.id + '/download/sample.txt');",
+                  "pm.collectionVariables.set('attachmentUrl', url);",
+                  "pm.test('Nama lampiran sesuai', () => pm.expect(a.name).to.eql('sample.txt'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ATT-02 Download lampiran tanpa login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attachments/{{attachmentId}}/download/sample.txt",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('attachmentUrl')) pm.request.url = pm.collectionVariables.get('attachmentUrl');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Download tanpa login ditolak (bukan 200)', () => pm.expect(pm.response.code).to.be.oneOf([401, 403, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CMT-01a Menambah komentar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cards/{{cardId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Komentar pertama dari admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const c = pm.response.json().item;",
+                  "pm.test('Isi komentar sesuai', () => pm.expect(c.text).to.eql('Komentar pertama dari admin'));",
+                  "pm.collectionVariables.set('commentId', c.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CMT-02 Mengedit komentar milik user lain",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEditor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/comments/{{commentId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Diedit sama editor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Edit komentar orang lain ditolak (403/404)', () => pm.expect(pm.response.code).to.be.oneOf([403, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CMT-01b Mengedit komentar sendiri",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/comments/{{commentId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Komentar sudah diedit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Isi komentar berubah', () => pm.expect(pm.response.json().item.text).to.eql('Komentar sudah diedit'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CMT-01c Menghapus komentar sendiri",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/comments/{{commentId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminEmail",
+      "value": "demo@demo.demo"
+    },
+    {
+      "key": "adminUsername",
+      "value": "demo"
+    },
+    {
+      "key": "adminPassword",
+      "value": "demo"
+    },
+    {
+      "key": "userPassword",
+      "value": "Planka#Test2026!"
+    },
+    {
+      "key": "newPassword",
+      "value": "Planka#Baru2026!"
+    }
+  ]
+}
