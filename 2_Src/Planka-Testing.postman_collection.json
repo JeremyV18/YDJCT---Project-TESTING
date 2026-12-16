@@ -33,15 +33,6 @@
           },
           "event": [
             {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('runId', String(Date.now()));"
-                ]
-              }
-            },
-            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -364,7 +355,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users",
-            "description": "",
+            "description": "Membuat kode unik baru (runId) untuk semua user test. Jalankan ulang folder ini dari USR-01 kalau mau mengulang dari awal.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"editor{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"boardUser\",\n  \"name\": \"Editor Test\",\n  \"username\": \"editor{{runId}}\"\n}",
@@ -376,6 +367,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', String(Date.now()));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -827,7 +827,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/users",
-            "description": "",
+            "description": "Planka sengaja menjawab 404 (bukan 403) untuk endpoint khusus admin, supaya keberadaan endpoint tidak bocor.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"ilegal{{runId}}@example.com\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"admin\",\n  \"name\": \"Ilegal\"\n}",
@@ -844,7 +844,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Ditolak dengan 404 (endpoint khusus admin disembunyikan)', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -991,7 +991,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/projects",
-            "description": "",
+            "description": "Planka sengaja menjawab 404 (bukan 403) untuk user yang bukan admin / project owner.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"private\",\n  \"name\": \"Project Ilegal\"\n}",
@@ -1008,7 +1008,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Ditolak dengan 404 (bukan admin / project owner)', () => pm.response.to.have.status(404));"
                 ]
               }
             }
